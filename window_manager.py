@@ -118,8 +118,12 @@ class WindowManager:
                 break
 
         if target is None:
-            # すべて現在のデスクトップにある → 移動不要
-            return False
+            # すべて現在のデスクトップにある → 移動不要だが、追跡のため最初のターミナルを記録
+            # これにより、すでに正しい位置にあるターミナルも監視対象にできる
+            target = terminals[0]
+            self._terminal_hwnd = target.hwnd
+            self._original_desktop_id = target.desktop_id
+            return True  # 移動は不要だが、ターミナルは利用可能
 
         self._terminal_hwnd = target.hwnd
         self._original_desktop_id = target.desktop_id

@@ -6,3 +6,6 @@ __pycache__/
 dist/
 build/
 .env
+bin/
+vdesktop-helper/bin/
+vdesktop-helper/obj/

@@ -177,7 +177,7 @@ class MonitorController:
                     self._log("✅ ターミナルを現在の仮想デスクトップに移動しました")
                     self.state = State.SUMMONED
                 else:
-                    self._log("ターミナルの移動に失敗（すでに同じ仮想デスクトップ or ウィンドウ未検出）")
+                    self._log("⚠️  ターミナルウィンドウが見つかりません")
 
     def _handle_summoned(self) -> None:
         """ターミナル移動済み — 処理再開を監視"""

@@ -3,8 +3,8 @@
 monitor.py - Copilot Window Monitor メインコントローラー
 
 Copilot CLI のプロセスを監視し、ユーザー入力待ち（アイドル状態）を検出すると
-ターミナルウィンドウを作業中のモニターに自動移動する。
-処理再開時には元のモニターに戻す。
+ターミナルウィンドウを現在の仮想デスクトップに自動移動する。
+処理再開時には元の仮想デスクトップに戻す。
 
 Usage:
     python3 monitor.py [options]
@@ -12,7 +12,7 @@ Usage:
 Options:
     --idle-seconds FLOAT   アイドル判定のしきい値（デフォルト: 5）
     --interval FLOAT       ポーリング間隔（デフォルト: 1.0 秒）
-    --terminal NAME        ターミナルの指定 (WindowsTerminal, wezterm 等)
+    --terminal NAME        ターミナルの指定 (WindowsTerminal, wezterm-gui 等)
     --return-delay FLOAT   処理再開後にウィンドウを戻すまでの遅延（デフォルト: 2.0 秒）
     --dry-run              実際のウィンドウ移動をせずにログだけ出力
 """
@@ -33,8 +33,8 @@ class State(Enum):
     """メインコントローラーの状態"""
     SEARCHING = auto()    # Copilot プロセスを検索中
     WATCHING = auto()     # アイドル検出を監視中
-    SUMMONED = auto()     # ターミナルをユーザーのモニターに移動済み
-    RETURNING = auto()    # ターミナルを元のモニターに戻す猶予期間
+    SUMMONED = auto()     # ターミナルを現在の仮想デスクトップに移動済み
+    RETURNING = auto()    # ターミナルを元の仮想デスクトップに戻す猶予期間
 
 
 class MonitorController:
@@ -97,7 +97,7 @@ class MonitorController:
 
         # クリーンアップ：ターミナルが移動済みなら元に戻す
         if self.state in (State.SUMMONED, State.RETURNING):
-            self._log("ターミナルを元の位置に戻しています...")
+            self._log("ターミナルを元の仮想デスクトップに戻しています...")
             if not self.dry_run:
                 self.window_manager.restore_terminal()
         print("\n  👋 終了しました")
@@ -163,21 +163,21 @@ class MonitorController:
         cpu_state = self.process_monitor.check_state()
 
         if cpu_state is None:
-            self.state = State.SEARCHING
+            # サンプル不足（初回は None を返す）— 次のサイクルを待つ
             return
 
         if cpu_state == "idle":
             idle_dur = self.process_monitor.get_idle_duration()
-            self._log(f"アイドル検出 ({idle_dur:.1f}秒) → ターミナルを移動します")
+            self._log(f"アイドル検出 ({idle_dur:.1f}秒) → ターミナルを現在の仮想デスクトップに移動します")
             if self.dry_run:
                 self._log("[DRY RUN] ウィンドウ移動をスキップ")
                 self.state = State.SUMMONED
             else:
                 if self.window_manager.summon_terminal():
-                    self._log("✅ ターミナルを作業中モニターに移動しました")
+                    self._log("✅ ターミナルを現在の仮想デスクトップに移動しました")
                     self.state = State.SUMMONED
                 else:
-                    self._log("ターミナルの移動に失敗（すでに同じモニター or ウィンドウ未検出）")
+                    self._log("ターミナルの移動に失敗（すでに同じ仮想デスクトップ or ウィンドウ未検出）")
 
     def _handle_summoned(self) -> None:
         """ターミナル移動済み — 処理再開を監視"""
@@ -187,7 +187,7 @@ class MonitorController:
             self._last_process_search = now
             procs = self.process_monitor.find_copilot_processes()
             if not procs:
-                self._log("Copilot プロセスが終了しました。ターミナルを戻します...")
+                self._log("Copilot プロセスが終了しました。ターミナルを元の仮想デスクトップに戻します...")
                 if not self.dry_run:
                     self.window_manager.restore_terminal()
                 self.state = State.SEARCHING
@@ -217,12 +217,12 @@ class MonitorController:
             return
 
         if elapsed >= self.return_delay:
-            self._log("ターミナルを元の位置に戻します")
+            self._log("ターミナルを元の仮想デスクトップに戻します")
             if self.dry_run:
                 self._log("[DRY RUN] 復元をスキップ")
             else:
                 if self.window_manager.restore_terminal():
-                    self._log("✅ ターミナルを元の位置に戻しました")
+                    self._log("✅ ターミナルを元の仮想デスクトップに戻しました")
                 else:
                     self._log("⚠️  ターミナルの復元に失敗")
             self._return_timer_start = None
